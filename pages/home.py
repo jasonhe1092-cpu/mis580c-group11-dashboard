@@ -1,7 +1,7 @@
 from urllib.parse import quote
 import dash
 from dash import html, dcc, Input, Output, State, ALL, ctx, no_update, callback
-from utils import SEARCHERS, PREVIEW, STATE_NAMES, ac_item
+from utils import SEARCHERS, PREVIEW, STATE_NAMES, ac_item, snap, hvs, GEO_OCT
 
 dash.register_page(__name__, path="/", name="Home", title="Zillow Housing Dashboard")
 
@@ -39,8 +39,14 @@ def card(key, path, prefix, icon, title, text, cls, img):
         refresh=True)                    # full load: the page reads ?place= reliably (in-app switching can drop the county)
 
 
+# coverage numbers for the eyebrow and footer
+_LAST = int(snap.year.max())
+_NZIP = int(hvs[(hvs.State == "US") & (hvs.year == _LAST)].n.iloc[0])          # same count as the Home Values card
+_NCTY = GEO_OCT[(GEO_OCT.level == "county") & (GEO_OCT.year == _LAST) & GEO_OCT.value.notna()].key.nunique()
+
 layout = html.Div([
     html.Section(html.Div([
+        html.Div(f"Housing market explorer · data through October {_LAST}", className="eyebrow"),
         html.H1("Zillow Housing Dashboard"),
         html.P("Search a place to see what homes cost, what rent costs, and whether renting or buying wins."),
         html.Div([
@@ -49,6 +55,7 @@ layout = html.Div([
                 dcc.Input(id="home-q", type="text", value="", autoComplete="off", n_submit=0, className="sinput",
                           placeholder="Search a state, county, city, or ZIP code"),
                 html.Button("✕", id="home-clear", className="hclear", n_clicks=0, title="Back to All U.S."),
+                html.Button("Search", id="home-go", className="hgo", n_clicks=0),
             ], className="sbox"),
             html.Div(id="home-ac", className="aclist", style={"display": "none"}),
             html.Div([html.Span("Try", className="openlab"),
@@ -60,10 +67,19 @@ layout = html.Div([
         ], className="searchbar homesearch"),
     ], className="hhcopy"), className="homehero2"),
 
-    html.Div([html.Div(id="home-showing", className="showtxt"),
-              html.Button("Back to All U.S.", id="home-clear2", className="showclear", n_clicks=0,
-                          style={"display": "none"})], className="showing"),
+    html.Div([html.H2("Explore the dashboards", className="sechead"),
+              html.Div([html.Div(id="home-showing", className="showtxt"),
+                        html.Button("Back to All U.S.", id="home-clear2", className="showclear", n_clicks=0,
+                                    style={"display": "none"})], className="showing")], className="secrow"),
     html.Div([card(*c) for c in CARDS], className="choices"),
+    html.Footer([
+        html.Div([html.Span(f"{_NZIP:,}", className="fnum"), html.Span("ZIP codes")], className="fstat"),
+        html.Div([html.Span(f"{_NCTY:,}", className="fnum"), html.Span("counties")], className="fstat"),
+        html.Div([html.Span("50 + DC", className="fnum"), html.Span("states")], className="fstat"),
+        html.Div([html.Span("2000–" + str(_LAST), className="fnum"), html.Span("home value history")], className="fstat"),
+        html.Div(["Data: Zillow Research (Zillow Home Value Index and Observed Rent Index). "
+                  "Built with Python, Plotly and Dash for MIS 580C."], className="fsrc"),
+    ], className="homefoot"),
 ], className="homewrap")
 
 
@@ -91,10 +107,10 @@ def home_autocomplete(q, cur):
 @callback(Output("home-place", "data"), Output("home-q", "value"), Output("home-msg", "children"),
           Output("home-ac", "style", allow_duplicate=True),
           Input({"type": "home-acx", "i": ALL}, "n_clicks"), Input({"type": "home-chip", "i": ALL}, "n_clicks"),
-          Input("home-q", "n_submit"), Input("home-clear", "n_clicks"),
+          Input("home-q", "n_submit"), Input("home-clear", "n_clicks"), Input("home-go", "n_clicks"),
           State("home-acdata", "data"), State("home-q", "value"), State("home-place", "data"),
           prevent_initial_call=True)
-def home_choose(_ac, _chips, _enter, _clear, acdata, text, cur):
+def home_choose(_ac, _chips, _enter, _clear, _go, acdata, text, cur):
     """Set the place the cards show: a suggestion, a chip, typed text + Enter, or ✕ for All U.S."""
     trig = ctx.triggered_id
     hide = {"display": "none"}
@@ -108,7 +124,7 @@ def home_choose(_ac, _chips, _enter, _clear, acdata, text, cur):
             lab, q = acdata[i]
         else:
             lab, q = CHIPS[i][1], CHIPS[i][1]
-    else:                                                   # Enter on typed text
+    else:                                                   # Enter or the Search button on typed text
         text = (text or "").strip()
         if not text: return None, "", "", hide
         if cur and text == cur["label"]: return (no_update,) * 4

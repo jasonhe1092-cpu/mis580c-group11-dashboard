@@ -274,6 +274,10 @@ html.dark .ac-county{color:#7FE0D2}html.dark .ac-zip{color:#FFC76A}html.dark .ac
 .m-badge span{flex-basis:100%;font-size:12px}
 .m-single .m-badge b{color:var(--ink)}
 html.dark .m-line{border-left-color:rgba(232,236,245,.55)}
+.m-badge span.m-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.m-badge span.m-par{border-top:1px solid var(--line);padding-top:5px;margin-top:2px;font-size:11.5px}
+.m-badge span.m-vs{font-size:11.5px;font-weight:700}
+.m-badge span.m-vs-up{color:var(--buy)}.m-badge span.m-vs-down{color:var(--rent)}
 
 /* ---- cities & neighborhoods table + autocomplete place icons ---- */
 .ac-city{background:rgba(124,92,214,.14);color:#6A4BC4}
@@ -294,7 +298,12 @@ html.dark .ac-city{color:#C7B5FF}html.dark .ac-neighborhood{color:#FFB3CB}
 .places th.dash-header > div{display:flex;align-items:center;gap:6px}
 .places th.dash-header[data-dash-column="value"] > div,
 .places th.dash-header[data-dash-column="yoy"] > div,
-.places th.dash-header[data-dash-column="g5"] > div{justify-content:flex-end}
+.places th.dash-header[data-dash-column="g5"] > div,
+.places th.dash-header[data-dash-column="n"] > div,
+.places th.dash-header[data-dash-column="rent"] > div,
+.places th.dash-header[data-dash-column="each"] > div,
+.places th.dash-header[data-dash-column="ryoy"] > div,
+.places th.dash-header[data-dash-column="r5"] > div{justify-content:flex-end}   /* number columns: header over the right-aligned values */
 .places .column-header--sort{opacity:.45}
 .places th.dash-header:hover .column-header--sort{opacity:.9}
 .places td{cursor:default}
@@ -517,3 +526,159 @@ html.dark .lblswitch label:has(input:checked){background:#E8ECF5;color:#141B2D}
 
 /* Rent vs. Buy totals box: opaque card-coloured background in dark mode (border colour #8A93A9 marks it) */
 html.dark .js-plotly-plot rect.bg[style*="rgb(138, 147, 169)"]{fill:#151D33!important;fill-opacity:.94!important}
+
+/* =====================================================================================
+   ZILLOW-INSPIRED THEME (Dec 1). Each part is labelled [1]-[5] so any one can be removed.
+   ===================================================================================== */
+:root{--zblue:#006AFF;--zblue-dk:#0049B8;--zblue-lt:#E6F0FF}
+html.dark{--zblue:#3D8BFF;--zblue-dk:#1E5FD6;--zblue-lt:rgba(61,139,255,.14)}
+
+/* [1] Zillow blue: page headers, nav, buttons, slider, switches */
+.theme-hv,.theme-rent,.theme-cmp{background:linear-gradient(120deg,#0049B8 0%,#006AFF 55%,#3D8BFF 100%)}
+.theme-rent{background:linear-gradient(120deg,#0049B8 0%,#006AFF 50%,#6E7BFF 100%)}
+.theme-cmp{background:linear-gradient(120deg,#0049B8 0%,#006AFF 55%,#1FA6A0 115%)}
+.hero{box-shadow:0 10px 28px rgba(0,74,184,.22)}
+.hero h1{font-family:'Inter',system-ui,sans-serif;letter-spacing:-1px}
+.hero h1 span{color:#CFE3FF}
+html.dark .theme-hv,html.dark .theme-rent,html.dark .theme-cmp{background:linear-gradient(120deg,#0B1F4D 0%,#0A3A8C 60%,#1557C9 110%)}
+.ctl .dash-slider-range{background:#fff!important}
+.ctl .dash-slider-thumb{background:#fff!important;border:3px solid #0049B8!important}
+.playbtn{background:#fff;color:var(--zblue)}
+.playbig{background:var(--zblue);box-shadow:0 4px 14px rgba(0,106,255,.3)}
+.playbig:hover{background:var(--zblue-dk)}
+.sbtn{background:var(--zblue)}
+.sbtn:hover{background:var(--zblue-dk);filter:none}
+html.dark .sbtn{background:var(--zblue)}
+.brand-z{color:var(--zblue)}
+html.dark .brand-z{color:#6EA8FF}
+.navlink.active,.topbar .navlink.active{color:var(--zblue)!important;box-shadow:inset 0 -3px 0 var(--zblue)!important}
+html.dark .topbar .navlink.active{color:#fff!important;box-shadow:inset 0 -3px 0 var(--zblue)!important}
+.navlink:hover{color:var(--zblue);background:var(--zblue-lt)}
+.themebtn{color:var(--zblue);border-color:#B8D3FF;background:var(--zblue-lt)}
+.lblswitch label:has(input:checked){background:var(--zblue);color:#fff}
+.ccta{color:var(--zblue)}
+.cicon{color:var(--zblue)}
+.clearbtn:hover,.showclear:hover{border-color:var(--zblue);color:var(--zblue)}
+.card{border-radius:12px}
+.card h3{letter-spacing:-.2px}
+
+/* [3] home page: clean blue banner with a line-drawn skyline, white cards, section heading and footer */
+.homehero2{background:url(hero_lines.svg) center bottom/cover no-repeat,linear-gradient(135deg,#003C99 0%,#0058D6 45%,#006AFF 100%);
+  justify-content:center;text-align:center;min-height:440px;border-radius:16px;box-shadow:0 18px 40px rgba(0,60,153,.22)}
+.homehero2::before{background:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.08) 0%,rgba(255,255,255,0) 60%)}
+.homehero2 .hhcopy{margin:0 auto;padding:54px 32px 150px;max-width:780px;align-self:flex-start}
+.eyebrow{display:inline-block;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#CFE3FF;
+  padding:6px 14px;border:1px solid rgba(255,255,255,.28);border-radius:999px;margin-bottom:18px;background:rgba(255,255,255,.06)}
+.homehero2 h1{font-size:54px;letter-spacing:-1.8px;text-shadow:none;margin-bottom:12px}
+.homehero2 p{margin:0 auto;font-size:18px;opacity:.9;text-shadow:none;max-width:600px}
+.homehero2 .homesearch{margin:30px auto 0;max-width:660px}
+.homesearch .sbox{border-radius:12px;box-shadow:0 12px 30px rgba(0,30,90,.28);padding:6px 6px 6px 16px;align-items:center}
+.homesearch .sicon{color:var(--zblue);font-weight:700}
+.hgo{border:none;background:var(--zblue);color:#fff;font:700 15px 'Inter',system-ui,sans-serif;border-radius:8px;padding:0 22px;height:44px;
+  cursor:pointer;margin-left:6px;transition:background .15s}
+.hgo:hover{background:var(--zblue-dk)}
+.homehero2 .chiprow{justify-content:center;margin-top:16px}
+.hchip{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none;backdrop-filter:none}
+.hchip:hover{background:rgba(255,255,255,.2);color:#fff;transform:none}
+.homehero2 .openlab{color:#CFE3FF;text-shadow:none}
+html.dark .homehero2{background:url(hero_lines.svg) center bottom/cover no-repeat,linear-gradient(135deg,#081633 0%,#0B2A66 55%,#123F99 100%)}
+html.dark .homehero2::before{background:none}
+html.dark .hchip{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.28)}
+/* section heading over the cards */
+.secrow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:34px 2px 14px}
+.sechead{margin:0;font-size:22px;font-weight:800;letter-spacing:-.4px;color:var(--ink)}
+.secrow .showing{margin:0;font-size:13.5px}
+/* cards: plain white, one accent colour, no pastel gradients */
+.choice,.choice-hv,.choice-rent,.choice-cmp{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:14px;
+  box-shadow:0 2px 6px rgba(0,30,90,.06);transition:transform .15s,box-shadow .15s,border-color .15s}
+.choicelink:hover .choice{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,30,90,.12);border-color:#B8D3FF!important}
+.cicon{background:var(--zblue-lt)!important;color:var(--zblue)!important}
+.choice .cimg{opacity:.55;filter:grayscale(1) sepia(1) hue-rotate(185deg) saturate(3)}
+html.dark .choice,html.dark .choice-hv,html.dark .choice-rent,html.dark .choice-cmp{background:var(--card)!important;border-color:var(--line)!important}
+html.dark .choice .cimg{filter:brightness(1.7) saturate(.6);opacity:.75}
+/* light mode: drop the faint diagonal lines behind the page */
+html:not(.dark) body{background-image:none!important}
+/* footer: coverage numbers + data credit */
+.homefoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 34px;margin:34px 0 10px;padding:20px 24px;border-top:1px solid var(--line)}
+.fstat{display:flex;flex-direction:column}
+.fnum{font-size:20px;font-weight:800;letter-spacing:-.4px;color:var(--ink)}
+.fstat span:last-child{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:600}
+.fsrc{flex:1 1 280px;text-align:right;font-size:12.5px;color:var(--muted);line-height:1.5}
+@media(max-width:640px){
+  .homehero2 .hhcopy{padding:34px 18px 120px}.homehero2 h1{font-size:34px;white-space:normal;letter-spacing:-1px}
+  .eyebrow{font-size:10px;letter-spacing:1px}.hgo{padding:0 14px}
+  .homefoot{gap:14px 24px}.fsrc{text-align:left}}
+
+/* [4] map price tags (Values labels): white pill with the name in grey and the price in Zillow blue (drawn by maplabels.js) */
+.mlpill{fill:#fff;stroke:#006AFF;stroke-width:1.2px;filter:drop-shadow(0 1px 2px rgba(0,30,90,.35));pointer-events:none}
+html.dark .mlpill{fill:#0F1830;stroke:#3D8BFF}
+.js-plotly-plot text.mltxt{fill:#4A5570!important;text-shadow:none!important;font-weight:600}
+.js-plotly-plot text.mltxt tspan tspan{fill:#006AFF!important;font-weight:800}
+html.dark .js-plotly-plot text.mltxt{fill:#C9D2E6!important}
+html.dark .js-plotly-plot text.mltxt tspan tspan{fill:#7FB2FF!important}
+
+/* [5] stat cards laid out like Zillow listing cards: price first, facts underneath, label at the bottom */
+.ban{display:flex;flex-direction:column;border-top:1px solid var(--line);border-radius:12px;padding:14px 16px 12px;
+  box-shadow:0 2px 6px rgba(0,30,90,.08);transition:transform .15s,box-shadow .15s}
+.ban:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,30,90,.14)}
+.ban .val{order:1;font-family:'Inter',system-ui,sans-serif;font-size:30px;font-weight:800;letter-spacing:-.8px;margin:0;line-height:1.15}
+.ban .sub{order:2;font-size:13px;color:var(--ink);opacity:.85;margin:4px 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ban .lab{order:3;display:flex;align-items:center;gap:6px;color:var(--muted)}
+.ban .lab::before{content:"";flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--accent,var(--zblue))}
+html.dark .ban{border-top:1px solid var(--line)}
+.lblswitch label:has(input:checked),html.dark .lblswitch label:has(input:checked){background:var(--zblue)!important;color:#fff!important}
+.lblswitch label:has(input:checked) span{color:#fff!important}
+.story b{font-family:'Inter',system-ui,sans-serif;font-weight:800}
+
+/* ===== B. fun extras (Dec 1) ===== */
+/* [6] roommate split */
+.rmrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 4px 4px}
+.rmlab{font-size:13.5px;font-weight:700;color:var(--ink)}
+.rmswitch label{padding:6px 14px}
+/* [8] Rent vs. Buy yard sign */
+.storyrow{display:flex;align-items:center;gap:22px;padding:8px 6px 2px}
+.storytext{flex:1;min-width:0}
+.yardsign{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;transform:rotate(-2deg);transform-origin:50% 100%}
+.ysboard{background:#fff;border:4px solid var(--ys);border-radius:10px;padding:10px 18px 8px;text-align:center;min-width:176px;
+  box-shadow:0 6px 16px rgba(0,30,90,.18),inset 0 0 0 3px #fff,inset 0 0 0 5px color-mix(in srgb,var(--ys) 30%,transparent)}
+.ystext{font:900 22px/1.05 'Inter',system-ui,sans-serif;letter-spacing:.5px;color:var(--ys)}
+.yssub{font-size:11.5px;font-weight:700;color:#4A5570;margin-top:4px;white-space:nowrap}
+.ysposts{display:flex;gap:96px}
+.yspost{display:block;width:8px;height:26px;background:linear-gradient(90deg,#8B5E3C,#A9744F);border-radius:0 0 2px 2px}
+.ys-buy{--ys:#12877A}.ys-rent{--ys:#D08A0E}
+.ys-buy .ysboard{animation:signBuy .7s cubic-bezier(.3,1.6,.5,1)}
+.ys-rent .ysboard{animation:signRent .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes signBuy{0%{transform:translateY(-14px) rotate(4deg) scale(.92)}60%{transform:translateY(2px) rotate(-1deg)}100%{transform:none}}
+@keyframes signRent{0%{transform:translateY(-14px) rotate(-4deg) scale(.92)}60%{transform:translateY(2px) rotate(1deg)}100%{transform:none}}
+html.dark .ysboard{background:#F7F9FD}
+@media(max-width:640px){.storyrow{flex-direction:column;align-items:flex-start}.yardsign{align-self:center}}
+@media(prefers-reduced-motion:reduce){.ysboard{animation:none!important}}
+/* map toolbar: Back button + Color by switch */
+.maptools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 2px;min-height:34px}
+.mapup{border:1px solid var(--line);background:var(--card);color:var(--zblue,#006AFF);font:700 13px 'Inter',system-ui,sans-serif;
+  padding:6px 12px;border-radius:999px;cursor:pointer;transition:background .15s,border-color .15s}
+.mapup:hover{background:var(--zblue-lt,#E6F0FF);border-color:#B8D3FF}
+.cbywrap{display:flex;align-items:center;gap:8px;margin-left:auto}
+.cbylab{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+/* biggest-changes chart header: title on the left, 1 yr | 5 yr on the right */
+.barhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.barhead > div:first-child{flex:1;min-width:0}
+.barhead .lblswitch{flex:0 0 auto;margin-top:2px}
+
+/* places tables: search box + CSV button */
+.tbltools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tblq{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font:13px 'Inter',system-ui,sans-serif;
+  width:190px;outline:none}
+.tblq:focus{border-color:var(--zblue,#006AFF);box-shadow:0 0 0 3px var(--zblue-lt,#E6F0FF)}
+.tbldl{border:1px solid var(--line);background:var(--card);color:var(--zblue,#006AFF);font:700 12.5px 'Inter',system-ui,sans-serif;
+  padding:7px 12px;border-radius:999px;cursor:pointer}
+.tbldl:hover{background:var(--zblue-lt,#E6F0FF);border-color:#B8D3FF}
+.tblhead-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:640px){.tblq{width:100%}.tblhead-r{justify-content:flex-start;width:100%}}
+/* Rent vs. Buy: what would flip it + scenario buttons */
+.flip{margin-top:8px;font-size:13px;font-weight:500;color:var(--ink);background:rgba(47,163,148,.09);border-left:3px solid #2FA394;border-radius:8px;padding:7px 10px;line-height:1.45}
+.flip b{color:#2FA394}
+.scenrow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.scen{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:999px;font-size:12.5px;font-weight:600;padding:5px 12px;cursor:pointer;transition:all .15s}
+.scen:hover{border-color:#2FA394;color:#2FA394;transform:translateY(-1px)}
+.scen:active{transform:translateY(0)}

@@ -23,8 +23,18 @@
     for (var j = d.length - 1; j >= 0; j--) if (d[j].hoverinfo !== "skip") return d[j];   // skip marker / label layers
     return d[d.length - 1];
   }
-  function points(gd) {
-    var t = mainTrace(gd), xa = gd._fullLayout.xaxis, out = [];
+  function parentTrace(gd) {                              // the grey comparison line (state, county or U.S.), if there is one
+    var d = gd._fullData || gd.data || [], m = mainTrace(gd);
+    for (var i = 0; i < d.length; i++) {
+      var t = d[i];
+      if (t === m || t.hoverinfo === "skip" || !t.x || t.x.length < 2 || t.visible === false) continue;
+      if (t.mode && t.mode.indexOf("lines") < 0) continue;      // marker / label layers
+      return t;
+    }
+    return null;
+  }
+  function points(gd, tr) {
+    var t = tr || mainTrace(gd), xa = gd._fullLayout.xaxis, out = [];
     if (!t || !t.x) return out;
     for (var i = 0; i < t.x.length; i++) {
       var y = t.y[i];
@@ -67,13 +77,33 @@
       dt.style.left = z[1] + "px"; dt.style.top = (ya.l2p(z[2].y) + dy) + "px";
     });
     var badge = o.querySelector(".m-badge");
+    var mt = mainTrace(gd), name = (mt && mt.name) || "";
+    // the parent line (e.g. New York behind Broome County), read at the same two dates
+    var pt = parentTrace(gd), pa_ = null, pb_ = null, pname = pt ? String(pt.name || "").split(",")[0] : "";   // "Broome County, New York" -> "Broome County"
+    if (pt) {
+      var pp = points(gd, pt), TOL = 1000 * 3600 * 24 * 46;  // within ~1.5 months of the chosen dates
+      if (pp.length) {
+        var na = nearest(pp, a.l), nb = nearest(pp, b.l);
+        if (Math.abs(na.l - a.l) <= TOL && Math.abs(nb.l - b.l) <= TOL && na.y > 0) { pa_ = na; pb_ = nb; }
+      }
+    }
+    var head = name ? '<span class="m-name">' + name + '</span>' : "";
     if (a === b) {
-      badge.innerHTML = '<b>' + fmtMoney(a.y) + '</b><span>' + fmtDate(a.l) + '</span>';
+      badge.innerHTML = head + '<b>' + fmtMoney(a.y) + '</b><span>' + fmtDate(a.l) + '</span>' +
+        (pa_ ? '<span class="m-par">' + pname + ': ' + fmtMoney(pa_.y) + '</span>' : "");
     } else {
-      badge.innerHTML = '<b>' + (up ? "▲ " : "▼ ") + Math.abs(pct).toFixed(1) + '%</b>' +
+      var html = head + '<b>' + (up ? "▲ " : "▼ ") + Math.abs(pct).toFixed(1) + '%</b>' +
         '<b class="m-abs">' + (up ? "+" : "") + fmtMoney(b.y - a.y) + '</b>' +
         '<span>' + fmtMoney(a.y) + ' → ' + fmtMoney(b.y) + '</span>' +
         '<span>' + fmtDate(a.l) + ' – ' + fmtDate(b.l) + ' · ' + fmtSpan(b.l - a.l) + '</span>';
+      if (pa_ && pa_ !== pb_) {
+        var ppct = (pb_.y / pa_.y - 1) * 100, gap = pct - ppct, more = gap >= 0;
+        html += '<span class="m-par">' + pname + ': ' + (ppct >= 0 ? "▲ " : "▼ ") + Math.abs(ppct).toFixed(1) + '% (' +
+                fmtMoney(pa_.y) + ' → ' + fmtMoney(pb_.y) + ')</span>' +
+                '<span class="m-vs ' + (more ? "m-vs-up" : "m-vs-down") + '">' + (more ? "▲ " : "▼ ") +
+                Math.abs(gap).toFixed(1) + ' pts ' + (more ? "more" : "less") + ' than ' + pname + '</span>';
+      }
+      badge.innerHTML = html;
     }
     var mid = (pa + pb) / 2, w = badge.offsetWidth || 260;
     badge.style.left = Math.min(Math.max(mid - w / 2, 4), hb.width - w - 4) + "px";

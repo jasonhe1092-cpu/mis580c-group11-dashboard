@@ -1,6 +1,6 @@
-// Light / dark mode toggle, remembered between visits. Dark is the default on a first visit.
+// Light / dark mode toggle, remembered between visits. Light (Zillow-style) is the default on a first visit.
 (function () {
-  var KEY = "zhd-theme";                                  // new key, so older saved "light" choices don't override the default
+  var KEY = "zhd-theme2";                                 // new key, so older saved "dark" choices don't override the new default
   function label() {
     var b = document.getElementById("theme-btn");
     if (!b) return;
@@ -8,8 +8,8 @@
     if (b.textContent !== t) b.textContent = t;
   }
   function apply(mode) { document.documentElement.classList.toggle("dark", mode === "dark"); label(); }
-  var saved = "dark";
-  try { saved = localStorage.getItem(KEY) || "dark"; } catch (e) {}
+  var saved = "light";
+  try { saved = localStorage.getItem(KEY) || "light"; } catch (e) {}
   apply(saved);
   document.addEventListener("click", function (e) {
     if (!e.target.closest("#theme-btn")) return;

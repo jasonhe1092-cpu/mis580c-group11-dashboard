@@ -88,7 +88,7 @@ STATE_OPTIONS = [{"label": v, "value": k} for k, v in
 # ------------------------------------------------------------------ style
 INK, MUTED, BUY, RENT, SAND = "#1F2A44", "#6B7488", "#12877A", "#CC3F26", "#F2C14E"
 PTR_SCALE = [[0, "#12877A"], [0.25, "#A8DCCB"], [0.5, "#F6EBD3"], [0.75, "#F3A683"], [1, "#CC3F26"]]
-HV_SCALE = [[0, "#CFE9E3"], [0.5, "#2FA394"], [1, "#1D5F8F"]]          # home value: teal -> navy
+HV_SCALE = [[0, "#D6E6FF"], [0.5, "#4D94FF"], [1, "#0041A8"]]          # home value: light -> Zillow blue -> deep blue
 RENT_SCALE = [[0, "#FFF3D1"], [0.5, "#F2B134"], [1, "#B8431C"]]         # rent: cream -> amber -> rust
 FONT = dict(family="Inter, system-ui, sans-serif", color=INK, size=12)
 
@@ -421,7 +421,7 @@ def crumbs(prefix):
                                  style={"display": "none"})], className="crumbbar")
 
 
-def register_drill(prefix, Z, graphs, extra_counties=None):
+def register_drill(prefix, Z, graphs, extra_counties=None, map_up=False, us_hint=None):
     """Cascading State -> County -> ZIP dropdowns, click-to-drill on `graphs`, and an Up button.
     extra_counties: {state: {county names}} that can be opened even without ZIP rows (official county data)."""
     P = prefix
@@ -467,22 +467,31 @@ def register_drill(prefix, Z, graphs, extra_counties=None):
             if i: out.append(html.Span("›", className="sep"))
             out.append(html.Span(p, className="crumb cur" if i == len(parts) - 1 else "crumb"))
         lv = level(state, county, zipc)
-        hint = {"us": "Click a state on the map or chart to drill in.",
+        hint = {"us": us_hint or "Click a state on the map or chart to drill in.",
                 "state": "Click a county to see its ZIP codes.",
                 "county": "Click a ZIP code to focus on it.", "zip": ""}[lv]
         if hint: out.append(html.Span(hint, className="hint"))
         return out, ({"display": "none"} if lv == "us" else {})
 
+    if map_up:
+        @callback(Output(f"{P}-mapup", "children"), Output(f"{P}-mapup", "style"),
+                  Input(f"{P}-state", "value"), Input(f"{P}-county", "value"), Input(f"{P}-zip", "value"))
+        def map_up_label(state, county, zipc):
+            up, name = parent_of(state, county, zipc)
+            if not up: return "", {"display": "none"}
+            return f"⟲ Back to {name.split(',')[0] if level(state, county, zipc) == 'zip' else name}", {}
+
     @callback(Output(f"{P}-state", "value", allow_duplicate=True),
               Output(f"{P}-county", "value", allow_duplicate=True),
               Output(f"{P}-zip", "value", allow_duplicate=True),
               *[Input(g, "clickData") for g in graphs], Input(f"{P}-up", "n_clicks"),
+              *([Input(f"{P}-mapup", "n_clicks")] if map_up else []),
               State(f"{P}-state", "value"), State(f"{P}-county", "value"), State(f"{P}-zip", "value"),
               prevent_initial_call=True)
     def drill(*args):
         state, county, zipc = args[-3:]
         trig = ctx.triggered_id
-        if trig == f"{P}-up":
+        if trig in (f"{P}-up", f"{P}-mapup"):
             up, _ = parent_of(state, county, zipc)
             if not up: return (no_update,) * 3
             # only send values that change; re-sending the state would reset the county dropdown
@@ -534,7 +543,8 @@ def add_text(fig, texts, colors, size, lon=None, lat=None, locations=None, show=
                dict(locations=[locations[i] for i in idx], locationmode="USA-states"))
         fig.add_trace(go.Scattergeo(**geo, text=[texts[i] if show[i] else "" for i in idx], mode="text",
                                     customdata=[[texts[i], float(area[i]), bool(show[i])] for i in idx],
-                                    meta={"maplabel": size}, hoverinfo="skip", showlegend=False,
+                                    meta={"maplabel": size, "pill": any(("$" in str(t)) or ("%" in str(t)) for t in texts)},
+                                    hoverinfo="skip", showlegend=False,
                                     textfont=dict(size=size, color="white" if white else INK,
                                                   family="Inter, system-ui, sans-serif",
                                                   shadow=HALO_DARK if white else HALO_LIGHT)))
@@ -545,10 +555,10 @@ def label_with_value(name, val):
     return f"{name}<br><span style='font-size:0.9em;font-weight:600'>{val}</span>" if val else name
 
 
-def point_map(d, color, scale, cmin, cmax, custom, hover, colorbar, lv, selected=None, vtexts=None):
+def point_map(d, color, scale, cmin, cmax, custom, hover, colorbar, lv, selected=None, vtexts=None, div=False):
     """State level: county shapes with borders, filled by value (like the state map).
     County / ZIP level: the county's outline with one dot per ZIP code (ZIP shapes are too large to ship)."""
-    if d.empty: return empty_fig("No mapped locations for this selection", 400)
+    if d.empty: return empty_fig("Nothing to map here 🗺️ Try a bigger area", 400)
     fig = go.Figure()
     colorbar = dict(colorbar, x=0.9, xanchor="left", len=0.8)
     gj, pts, lab_args = None, None, ("none", [])
@@ -556,9 +566,10 @@ def point_map(d, color, scale, cmin, cmax, custom, hover, colorbar, lv, selected
         sf = d.fips.dropna().str[:2].mode()
         gj = shapes(prefix=sf.iloc[0]) if len(sf) else shapes(ids=set(d.fips.dropna()))
         allids = [f["id"] for f in gj["features"]]
+        nd = "#BFC5CF" if div else "#E3E7EF"             # change maps: darker grey, so 'no data' doesn't look like ~0%
         fig.add_trace(go.Choropleth(                       # every county in the state, grey = no data
             geojson=gj, locations=allids, featureidkey="id", z=[0] * len(allids),
-            colorscale=[[0, "#E3E7EF"], [1, "#E3E7EF"]], showscale=False,
+            colorscale=[[0, nd], [1, nd]], showscale=False,
             marker_line_color="white", marker_line_width=0.8, hoverinfo="skip"))
         m = d.dropna(subset=["fips"])
         mask = d.fips.notna().values
@@ -579,6 +590,11 @@ def point_map(d, color, scale, cmin, cmax, custom, hover, colorbar, lv, selected
         cf = d.fips.dropna()
         cgj = shapes(ids={cf.iloc[0]}) if len(cf) else {"type": "FeatureCollection", "features": []}
         zgj = {"type": "FeatureCollection", "features": [zs[k] for k in d.key[has]]}
+        if cgj["features"]:                                # the whole county, so ZIPs without data read as gaps, not missing map
+            fig.add_trace(go.Choropleth(
+                geojson=cgj, locations=[cgj["features"][0]["id"]], featureidkey="id", z=[0],
+                colorscale=[[0, "rgba(140,150,170,.16)"], [1, "rgba(140,150,170,.16)"]], showscale=False,
+                marker_line_color="rgba(120,130,150,.75)", marker_line_width=1.5, hoverinfo="skip"))
         if has.any():
             fig.add_trace(go.Choropleth(
                 geojson=zgj, locations=d.key[has], featureidkey="id", z=color[has],
@@ -600,8 +616,8 @@ def point_map(d, color, scale, cmin, cmax, custom, hover, colorbar, lv, selected
                             line=dict(color=[INK if k == selected else "white" for k in dots.key], width=2),
                             showscale=not has.any(), colorbar=colorbar),
                 customdata=custom[dm], hovertemplate=hover))
-        # zoom to the ZIP shapes themselves (no county outline or background at this level)
-        gj = zgj if zgj["features"] else cgj
+        # zoom to the county outline, so you can see how much of it has ZIP-level data
+        gj = cgj if cgj["features"] else zgj
         pts = dots if len(dots) else None
         ztext = d.key[has].tolist() if vtexts is None else list(np.asarray(vtexts)[has])   # values replace ZIP numbers
         lab_args = ("zip", d.key[has].tolist(), ztext, color[has].tolist(), state)
@@ -610,10 +626,14 @@ def point_map(d, color, scale, cmin, cmax, custom, hover, colorbar, lv, selected
     else:
         q = d.dropna(subset=["lat", "lon"])
         lon_r, lat_r = [q.lon.min() - .2, q.lon.max() + .2], [q.lat.min() - .2, q.lat.max() + .2]
+    lv_c, lmin, lmax = list(lab_args[3]) if len(lab_args) > 3 else [], cmin, cmax
+    if div:                                            # green-red: strength = distance from 0, both directions
+        half = max(abs(cmin), abs(cmax)) or 1
+        lv_c, lmin, lmax = [abs(v) * 0.55 / 0.6 if v is not None and not pd.isna(v) else v for v in lv_c], 0, half
     if lab_args[0] == "county":
-        add_labels(fig, lab_args[1], lab_args[2], COUNTY_LP, lab_args[3], cmin, cmax, lon_r, lat_r, min_frac=0.0008, size=8)
+        add_labels(fig, lab_args[1], lab_args[2], COUNTY_LP, lv_c, lmin, lmax, lon_r, lat_r, min_frac=0.0008, size=8)
     elif lab_args[1]:
-        add_labels(fig, lab_args[1], lab_args[2], zip_label_points(lab_args[4]), lab_args[3], cmin, cmax, lon_r, lat_r,
+        add_labels(fig, lab_args[1], lab_args[2], zip_label_points(lab_args[4]), lv_c, lmin, lmax, lon_r, lat_r,
                    selected=selected, min_frac=0.002, size=9)
     # explicit ranges (not fitbounds) so the shape is zoomed to fill the card and never keeps an old zoom
     fig.update_geos(projection_type="mercator", fitbounds=False, visible=False, bgcolor="rgba(0,0,0,0)",
@@ -645,28 +665,51 @@ def hbar(g, x, text, color, scale, cmin, cmax, hover, custom, selected=None, max
     return fig
 
 
+def badges(value, chg, k=3, min_rows=8):
+    """'Hot or not' badges for a table: 🔥 top-k 1-yr change, 🧊 bottom-k change, 💸 top-k price, 🏷️ bottom-k price.
+    Only for lists with at least min_rows rows (with fewer, everyone would get a badge)."""
+    value, chg = pd.Series(value).reset_index(drop=True).astype(float), pd.Series(chg).reset_index(drop=True).astype(float)
+    out = [[] for _ in range(len(value))]
+    if len(value) < min_rows: return [""] * len(value)
+    def mark(s, largest, tag):
+        s = s.dropna()
+        for i in (s.nlargest(k) if largest else s.nsmallest(k)).index: out[i].append(tag)
+    mark(chg, True, "🔥 Heating up"); mark(chg, False, "🧊 Cooling off")
+    mark(value, True, "💸 Priciest"); mark(value, False, "🏷️ Best deal")
+    return [" · ".join(b) for b in out]
+
+
 CHG_COLORS = [[0, "#B83A22"], [0.25, "#E08A6F"], [0.5, "#D9D4CB"], [0.75, "#5FB5A8"], [1, "#0E7A6E"]]
 
 
 SLOW_UP = "#E8A317"        # gold: still rising, but among the slowest
 
 
-def change_bar(g, chg, value_text, value_word, selected=None, maxn=16):
-    """Areas ranked by 1-year change. With many areas: two labelled groups, the 8 fastest rising (green) and the
-    8 slowest rising (gold) or falling (red), plus the selected ZIP if it's in neither. Few areas: all of them."""
+def change_bar(g, chg, value_text, value_word, selected=None, maxn=16, ref=None, ref_name=None,
+               period="last year", show_n=True):
+    """Areas ranked by change (1-yr or 5-yr). With many areas: two labelled groups, the 8 fastest rising (green) and
+    the 8 slowest rising (gold) or falling (red), plus the selected ZIP if it's in neither. Few areas: all of them.
+    ref / ref_name: the parent area's own change, drawn as a dashed line. show_n: tag thin-data places with their ZIP count."""
     g = g.dropna(subset=[chg]).sort_values(chg, ascending=False)
     if g.empty: return None
     m = float(max(np.nanmax(np.abs(g[chg].astype(float))), 1))
     rows = []                                     # (label, value, key, value text, n, colour) or a header row
+    def tag(r):                                   # small grey '· 1 ZIP' after places that rest on 1-2 ZIP codes
+        n = getattr(r, "n", None)
+        if not show_n or n is None or pd.isna(n) or not 1 <= n <= 2: return r.label   # 0 = official county value, not ZIP-based
+        return f"{r.label} <span style='color:#8A93A8;font-size:10px'>· {int(n)} ZIP{'s' if n != 1 else ''}</span>"
     def add(df, colour):
         for r, vt in zip(df.itertuples(index=False), value_text(df)):
-            rows.append((r.label, float(getattr(r, chg)), r.key, vt, r.n, colour))
+            rows.append((tag(r), float(getattr(r, chg)), r.key, vt, getattr(r, "n", ""), colour))
     header = lambda text: rows.append((f"<b>{text}</b>", None, "", "", "", None))
     if len(g) > maxn:
         top, bottom = g.head(maxn // 2), g.tail(maxn // 2)
+        hi_min, hi_max = float(top[chg].min()), float(top[chg].max())
         lo_max, lo_min = float(bottom[chg].max()), float(bottom[chg].min())
-        header("▲ FASTEST RISING"); add(top, None)
-        header("▼ FALLING THE MOST" if lo_max < 0 else "▼ SLOWEST RISING" if lo_min >= 0 else "▼ SLOWEST RISING OR FALLING")
+        # headers follow the numbers: in a year when everything fell, the top group is "falling the least"
+        header("🧊 FALLING THE LEAST" if hi_max < 0 else "🔥 HEATING UP · FASTEST RISING" if hi_min >= 0 else "🔥 FASTEST RISING")
+        add(top, None)
+        header("🧊 COOLING OFF · " + ("FALLING THE MOST" if lo_max < 0 else "SLOWEST RISING" if lo_min >= 0 else "SLOWEST RISING OR FALLING"))
         add(bottom, "slow")
         if selected is not None and selected not in set(top.key) | set(bottom.key) and (g.key == selected).any():
             header("SELECTED"); add(g[g.key == selected], "slow")
@@ -679,25 +722,169 @@ def change_bar(g, chg, value_text, value_word, selected=None, maxn=16):
         return "#0E7A6E" if f > 0.85 else "#2FA394" if f > 0.62 else "#8FCBC1" if f >= 0.5 else \
                "#E9A28B" if f > 0.38 else "#D9694A" if f > 0.15 else "#B83A22"
     vals = [r[1] for r in rows]
+    labels = [r[0] for r in rows]
+    nword = "<br>ZIP codes: %{customdata[2]}" if show_n else ""
     fig = go.Figure(go.Bar(
-        y=[r[0] for r in rows], x=vals, orientation="h", textposition="outside", cliponaxis=False,
-        text=["" if v is None else f"{v:+.1f}%" for v in vals],
+        y=labels, x=vals, orientation="h", textposition="outside", cliponaxis=False,
+        text=["" if v is None or v < 0 else f"{v:+.1f}%" for v in vals],       # negatives are labelled right of 0 below
         marker=dict(color=[colour(r[1], r[5]) for r in rows],
                     line=dict(color=[INK if r[2] == selected and r[2] else "rgba(0,0,0,0)" for r in rows],
                               width=[3 if r[2] == selected and r[2] else 0 for r in rows])),
         customdata=[[r[2], r[3], r[4]] for r in rows],
-        hovertemplate=("<b>%{y}</b><br>Change vs last year: %{x:+.1f}%<br>" + value_word +
-                       ": %{customdata[1]}<br>ZIPs: %{customdata[2]}<extra></extra>")))
+        hovertemplate=("<b>%{y}</b><br>Change vs " + period + ": %{x:+.1f}%<br>" + value_word +
+                       ": %{customdata[1]}" + nword + "<extra></extra>")))
+    neg = [(lab, v) for lab, v in zip(labels, vals) if v is not None and v < 0]
+    if neg:                                       # falling bars: value just right of the zero line (never over the names)
+        for lab, v in neg:                        # annotations, not a trace, so clicks still reach the bars
+            fig.add_annotation(x=0, y=lab, xanchor="left", xshift=4, showarrow=False, text=f"{v:+.1f}%".replace("-", "−"),
+                               font=dict(size=12, color=INK))
     real = [v for v in vals if v is not None]
     lo, hi = min(0, min(real)), max(0, max(real))
+    if ref is not None and not pd.isna(ref): lo, hi = min(lo, float(ref)), max(hi, float(ref))
     pad = (hi - lo) * 0.22 or 1
+    rpad = (pad * 1.45 if not neg or hi > 0 else pad * 1.9)   # room for the value labels (narrow phone cards too)
     n = len(rows)
-    gap = 0.25 if n >= 8 else 0.25 + 0.08 * (8 - n)
-    fig.update_layout(**base_layout(margin=dict(l=10, r=20, t=6, b=24), bargap=gap, showlegend=False,
+    gap = max(0.25, 1 - 24 * n / 390)              # about 24px per row at most, so short lists don't get giant bars
+    if ref is not None and not pd.isna(ref) and ref_name:
+        fig.add_vline(x=float(ref), line=dict(color="#6B7488", dash="dash", width=1.5))
+        fig.add_annotation(x=float(ref), y=1, yref="paper", yanchor="bottom", showarrow=False, xanchor="center",
+                           text=f"<b>{ref_name.replace('All U.S.', 'U.S.')} overall {float(ref):+.1f}%</b>".replace("-", "−"),
+                           font=dict(size=11, color="#6B7488"))
+    fig.update_layout(**base_layout(margin=dict(l=10, r=34, t=22, b=24), bargap=gap, showlegend=False,
         yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(size=11), type="category"),
-        xaxis=dict(range=[lo - (pad if lo < 0 else 0), hi + pad], ticksuffix="%", gridcolor="#EFEAE0",
-                   zeroline=True, zerolinecolor="#9AA3B5", zerolinewidth=1.5)))
+        xaxis=dict(range=[lo - (pad if lo < 0 else 0), hi + rpad], ticksuffix="%", gridcolor="#EFEAE0", nticks=4,
+                   tickangle=0, zeroline=True, zerolinecolor="#9AA3B5", zerolinewidth=1.5)))
     return fig
+
+
+def ref_line_text(ref_name, ref, period_word):
+    """Caption sentence + (i) tip that explain the dashed reference line on a 'biggest changes' chart."""
+    who = "the U.S." if ref_name == "All U.S." else ref_name
+    whole = "the U.S. as a whole" if ref_name == "All U.S." else f"{ref_name} as a whole"
+    cap = (f" The dashed line is {whole} ({ref:+.1f}%): bars to its right did better than {who}, bars to its left did worse."
+           ).replace("(-", "(−")
+    span = "the past 5 years" if "5" in str(period_word) else "the past year"
+    tip = (f"The dashed line shows how {whole} changed over {span}, the same period as the bars, so each bar can be compared "
+           f"with it. A bar to the right of the line beat {who}; a bar to the left lagged it. It covers the whole area, "
+           f"not just the places shown, so it isn't the average of these bars.")
+    return cap, tip
+
+
+def market_tree(g, weight, chg, value_text, value_word, selected=None, unit=""):
+    """Market heatmap (stock-market style): box size = market size (weight), colour = 1-yr change on the same green-red
+    scale as the map and bars, each box labelled with its price. Places with no change yet are grey."""
+    from plotly.colors import sample_colorscale
+    g = g.reset_index(drop=True)
+    w = pd.Series(weight, dtype="float64").reset_index(drop=True).fillna(0).clip(lower=0)
+    if w.sum() <= 0: w = pd.Series(1.0, index=g.index)
+    w = w.where(w > 0, w[w > 0].min() if (w > 0).any() else 1)          # no zero-area boxes
+    c = pd.Series(chg, dtype="float64").reset_index(drop=True)
+    cmin, cmax, tv, tt = change_scale(c)
+    pos = ((c.clip(cmin, cmax) - cmin) / (cmax - cmin)).fillna(0.5)
+    cols = [("#C9CED8" if pd.isna(v) else col) for v, col in zip(c, sample_colorscale(CHG_COLORS, list(pos)))]
+    vt = list(value_text(g))
+    ctext = ["New this year" if pd.isna(v) else f"{'▲' if v >= 0 else '▼'} {abs(v):.1f}%" for v in c]
+    hchg = ["n/a (no data a year earlier)" if pd.isna(v) else f"{v:+.1f}%".replace("-", "−") for v in c]
+    nline = [f"<br>ZIP codes: {int(n):,}" if "n" in g and not pd.isna(n) and n > 0 else "" for n in (g.n if "n" in g else [0] * len(g))]
+    fig = go.Figure(go.Treemap(
+        labels=g.label, parents=[""] * len(g), values=w, ids=g.key,
+        pathbar=dict(visible=False), root_color="rgba(0,0,0,0)", tiling=dict(pad=0), sort=True,
+        marker=dict(colors=cols, line=dict(color=[INK if selected and k == selected else "white" for k in g.key],
+                                           width=[4 if selected and k == selected else 2 for k in g.key]),
+                    pad=dict(t=0, l=0, r=0, b=0)),
+        customdata=np.stack([g.key, vt, ctext, hchg, nline], axis=-1),
+        texttemplate="<b>%{label}</b><br>%{customdata[1]}" + unit + "<br>%{customdata[2]}", textfont=dict(size=12),
+        hovertemplate=("<b>%{label}</b><br>" + value_word + ": %{customdata[1]}" + unit +
+                       "<br>Change vs last year: %{customdata[3]}%{customdata[4]}<extra></extra>")))
+    # colour legend: an invisible trace carries the shared green-red scale
+    fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", hoverinfo="skip", showlegend=False,
+                             marker=dict(color=[0], colorscale=CHG_COLORS, cmin=cmin, cmax=cmax, showscale=True,
+                                         colorbar=dict(title=dict(text="1-yr change", font=dict(size=11)), tickvals=tv, ticktext=tt,
+                                                       thickness=10, len=0.8, outlinewidth=0, x=1.01))))
+    fig.update_layout(**base_layout(margin=dict(l=0, r=0, t=0, b=0)), uniformtext=dict(minsize=9, mode="hide"),
+                      xaxis=dict(visible=False), yaxis=dict(visible=False))
+    return fig
+
+
+def range_switch(prefix):
+    """1Y · 5Y · 10Y · All buttons for a history chart, like a stock chart (remembered in this browser)."""
+    return dcc.RadioItems(id=f"{prefix}-hrng", options=[{"label": k, "value": v} for k, v in
+                                                        (("1Y", "1"), ("5Y", "5"), ("10Y", "10"), ("All", "all"))],
+                          value="all", inline=True, className="lblswitch", persistence=True, persistence_type="local")
+
+
+def window_start(dates, rng):
+    """First date to show for a 1Y / 5Y / 10Y / All window, counted back from the latest data point."""
+    dates = pd.to_datetime(pd.Series(list(dates)))
+    if rng in (None, "all") or dates.empty: return None
+    return dates.max() - pd.DateOffset(years=int(rng))
+
+
+def money_axis(values, mo=False):
+    """y-axis zoomed to the data shown, with $300K / $1,800 style tick labels (same rounding as the cards)."""
+    v = pd.Series(values, dtype="float64").dropna()
+    if v.empty: return dict()
+    lo, hi = float(v.min()), float(v.max())
+    span = (hi - lo) or hi * 0.1 or 1
+    lo, hi = max(0, lo - span * 0.08), hi + span * 0.08
+    step = _nice_step(hi - lo, 5)
+    ticks = [t for t in np.arange(np.ceil(lo / step) * step, hi + step * 1e-9, step) if t >= 0]
+    return dict(range=[lo, hi], tickvals=ticks, ticktext=[_money_tick(t) for t in ticks])
+
+
+def growth_line(when, now, then, years, word=""):
+    """One-line takeaway: 'Oct 2026: $364K, up 52% over 10 years (about 4.3% a year).'"""
+    if not then or pd.isna(then) or then <= 0 or years <= 0: return ""
+    tot = (now / then - 1) * 100
+    ann = ((now / then) ** (1 / years) - 1) * 100
+    yw = f"{years:g} year{'s' if years != 1 else ''}"
+    return (f"{when}: {money(now)}{word}, {'up' if tot >= 0 else 'down'} {abs(tot):.0f}% over {yw} "
+            f"(about {abs(ann):.1f}% a year). ")
+
+
+def table_tools(tid, placeholder):
+    """Search box + Download CSV button for a places table (tid = the DataTable's id)."""
+    return html.Div([dcc.Input(id=f"{tid}-q", type="search", placeholder=placeholder, debounce=False, className="tblq"),
+                     html.Button("⬇ CSV", id=f"{tid}-dl", n_clicks=0, className="tbldl", title="Download this table as a CSV file"),
+                     dcc.Download(id=f"{tid}-dlf")], className="tbltools")
+
+
+def register_table_csv(tid, title_id):
+    """Download CSV: the table as shown (all pages), percentages as numbers, named after the table's title."""
+    @callback(Output(f"{tid}-dlf", "data"), Input(f"{tid}-dl", "n_clicks"), State(tid, "data"), State(tid, "columns"),
+              State(title_id, "children"), prevent_initial_call=True)
+    def _csv(n, rows, cols, title):
+        if not n or not rows: return no_update
+        df = pd.DataFrame(rows)
+        keep = [c for c in cols if c["id"] in df]
+        out = pd.DataFrame()
+        for c in keep:
+            v = df[c["id"]]
+            pct = isinstance(c.get("format"), dict) and "%" in str(c["format"].get("specifier", ""))
+            out[c["name"] + (" (%)" if pct else "")] = (pd.to_numeric(v, errors="coerce") * 100).round(1) if pct else v
+        name = "".join(ch if ch.isalnum() else "_" for ch in str(title if isinstance(title, str) else "table")).strip("_")
+        return dcc.send_data_frame(out.to_csv, f"{name or 'table'}.csv", index=False)
+
+
+def search_rows(out, q, col="name"):
+    """Rows whose name contains the search text (case-insensitive)."""
+    q = (q or "").strip().lower()
+    return out if not q or out.empty else out[out[col].astype(str).str.lower().str.contains(q, regex=False)]
+
+
+def highlight_rule(field, key):
+    """Shade the selected place's row (matches the outline on the map and charts). The table can only match on a
+    visible column, so this matches the ZIP code at the start of the Name column."""
+    # (cell backgrounds are forced transparent by the table CSS, so mark the row with bold blue text and a left bar)
+    return ([{"if": {"filter_query": f'{{name}} contains "{key}"'}, "fontWeight": 700, "color": "#006AFF"},
+             {"if": {"filter_query": f'{{name}} contains "{key}"', "column_id": "name"}, "boxShadow": "inset 4px 0 0 #006AFF"}]
+            if key else [])
+
+
+def period_switch(prefix):
+    """1 yr | 5 yr switch for a 'biggest changes' chart (remembered in this browser)."""
+    return dcc.RadioItems(id=f"{prefix}-bper", options=[{"label": "1 yr", "value": "1"}, {"label": "5 yr", "value": "5"}],
+                          value="1", inline=True, className="lblswitch", persistence=True, persistence_type="local")
 
 
 def mark_points(fig, pts, color):
@@ -1040,7 +1227,7 @@ def ac_item(prefix, i, kind, label, sub, typed):
                        id={"type": f"{prefix}-acx", "i": i}, className="acitem", n_clicks=0, tabIndex=-1)
 
 
-def state_labels(fig, codes, values, cmin, cmax, vtexts=None):
+def state_labels(fig, codes, values, cmin, cmax, vtexts=None, div=False):
     """Two-letter labels on the U.S. state map (white on dark fills). vtexts: a short value under each code."""
     span = (cmax - cmin) or 1
     TINY = {"DC", "DE", "RI", "CT", "NJ", "MD", "MA", "NH", "VT"}      # too small to label without overlapping
@@ -1050,7 +1237,11 @@ def state_labels(fig, codes, values, cmin, cmax, vtexts=None):
     text = [label_with_value(c, t) for c, t in zip(codes, vt)]
     show = [c not in TINY for c in codes]                       # tiny states appear once the map is zoomed in
     area = [0.3 if c in ("DC", "RI", "DE") else 2.0 if c in TINY else 25.0 for c in codes]
-    col = ["white" if (v is not None and not pd.isna(v) and (v - cmin) / span > 0.55) else INK for v in values]
+    if div:                                                     # green-red scale: strong colours at both ends
+        half = max(abs(cmin), abs(cmax)) or 1
+        col = ["white" if (v is not None and not pd.isna(v) and abs(v) / half > 0.6) else INK for v in values]
+    else:
+        col = ["white" if (v is not None and not pd.isna(v) and (v - cmin) / span > 0.55) else INK for v in values]
     size = 10 if vtexts is None else 9
     # Plotly puts state labels at the shape's centre, which sits near the coast for these: place them inland
     INLAND = {"FL": (-81.6, 28.2), "LA": (-92.4, 31.1), "MI": (-84.7, 43.4), "ID": (-114.6, 43.9),
@@ -1072,6 +1263,35 @@ def short_money(v):
     if v >= 1e5: return f"${v / 1e3:.0f}K"
     if v >= 1e3: return f"${v / 1e3:.1f}K"
     return f"${v:.0f}"
+
+
+def color_switch(prefix):
+    """Price | 1-yr change switch for what the map's colours show (remembered in this browser)."""
+    return dcc.RadioItems(id=f"{prefix}-cby", options=[{"label": "Price", "value": "price"},
+                                                        {"label": "1-yr change", "value": "change"}],
+                          value="price", inline=True, className="lblswitch", persistence=True, persistence_type="local")
+
+
+def map_tools(prefix):
+    """Row between a map's header and the map: a Back button (one level up) and the Color by switch."""
+    return html.Div([html.Button("", id=f"{prefix}-mapup", className="mapup", n_clicks=0, style={"display": "none"}),
+                     html.Div([html.Span("Color by", className="cbylab"), color_switch(prefix)], className="cbywrap")],
+                    className="maptools")
+
+
+def change_scale(values, fixed=None):
+    """Symmetric green-red range for a '1-yr change' map: (cmin, cmax, tickvals, ticktext) in percent.
+    fixed: use this half-range (while the time-lapse plays, so colours mean the same in every year)."""
+    v = pd.Series(values, dtype="float64").dropna().abs()
+    if fixed: half = float(fixed)
+    else:
+        q = float(v.quantile(0.95)) if len(v) else 2.0
+        half = next(s for s in (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 1e9) if s >= max(q, 1.0))
+    ticks = [-half, -half / 2, 0, half / 2, half]
+    big = len(v) and float(v.max()) > half                 # some places beyond the range: the end labels say so
+    text = [f"{t:+.0f}%".replace("+0%", "0%") for t in ticks]
+    if big: text[0], text[-1] = f"≤ {text[0]}", f"≥ {text[-1]}"
+    return -half, half, ticks, text
 
 
 def label_switch(prefix):
@@ -1099,6 +1319,7 @@ def _money_tick(v):
 def _money_exact(v):
     """Lowest / highest value label: a bit more precise than the tick labels ($166.4K, $1.24M, $1,385)."""
     if v >= 1e6: return f"${v / 1e6:.2f}M"
+    if v >= 1e5: return f"${v / 1e3:.0f}K"                 # same rounding as the map's price tags
     if v >= 1e4: return f"${v / 1e3:.1f}K".replace(".0K", "K")
     return f"${v:,.0f}"
 
